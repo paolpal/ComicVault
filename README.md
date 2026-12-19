@@ -149,7 +149,7 @@ build delle immagini sulle modifiche a `dev`. Dopo i controlli superati, un push
 su `dev` richiede a Coolify il deploy via webhook autenticato. Per attivarlo:
 
 1. Creare in Coolify un'applicazione Docker Compose collegata a `dev` con file
-   `/docker-compose.beta.yml`, un progetto isolato e `BETA_COMICS_PATH` impostato.
+   `/docker-compose.beta.yml` e un progetto isolato.
 2. Configurare un accesso HTTPS raggiungibile da GitHub al webhook di deploy;
    il solo tunnel SSH locale della dashboard non è raggiungibile dai runner GitHub.
 3. Proteggere l'endpoint con Cloudflare Access e una policy Service Auth.

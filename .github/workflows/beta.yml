@@ -33,12 +33,8 @@ jobs:
       - name: Test scan controls
         run: node test/test_scan_ui.js
       - name: Validate beta Compose
-        env:
-          BETA_COMICS_PATH: /tmp/comicvault-beta-library
         run: docker compose -f docker-compose.beta.yml config --quiet
       - name: Build beta images
-        env:
-          BETA_COMICS_PATH: /tmp/comicvault-beta-library
         run: docker compose -f docker-compose.beta.yml build
 
   deploy:

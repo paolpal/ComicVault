@@ -24,7 +24,7 @@ services:
       LIBRARY_READ_ONLY: "1"
     volumes:
       - type: bind
-        source: ${BETA_COMICS_PATH:?Set BETA_COMICS_PATH to an existing comics library}
+        source: /Comics
         target: /data/comics
         read_only: true
         bind:
