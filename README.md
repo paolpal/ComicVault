@@ -134,3 +134,36 @@ docker compose exec comic-vault bash
 docker compose exec comic-vault-db mongosh
 ```
 
+
+## Beta su Coolify
+
+`docker-compose.beta.yml` definisce un'installazione separata dalla produzione:
+frontend sulla porta `25002` (modificabile con `BETA_HTTP_PORT`), backend e
+MongoDB dedicato. Impostare `BETA_COMICS_PATH` alla cartella **esistente della libreria** sul server: la beta la monta in sola
+lettura. In questa modalità lo scanner non scrive il file identificativo e non
+cancella dal database i fumetti rimossi dalla libreria; eventuali voci obsolete
+restano nel catalogo beta.
+
+Il workflow `.github/workflows/beta.yml` esegue test Python, test JavaScript e
+build delle immagini sulle modifiche a `dev`. Dopo i controlli superati, un push
+su `dev` richiede a Coolify il deploy via webhook autenticato. Per attivarlo:
+
+1. Creare in Coolify un'applicazione Docker Compose collegata a `dev` con file
+   `/docker-compose.beta.yml`, un progetto isolato e `BETA_COMICS_PATH` impostato.
+2. Configurare un accesso HTTPS raggiungibile da GitHub al webhook di deploy;
+   il solo tunnel SSH locale della dashboard non è raggiungibile dai runner GitHub.
+3. Proteggere l'endpoint con Cloudflare Access e una policy Service Auth.
+   Abilitare l'API di Coolify e creare un token con il solo permesso di deploy
+   e limitato alla risorsa beta. Inserire nei segreti GitHub Actions
+   `COOLIFY_BETA_DEPLOY_WEBHOOK`, `COOLIFY_BETA_TOKEN`,
+   `CF_ACCESS_CLIENT_ID` e `CF_ACCESS_CLIENT_SECRET`.
+4. Disabilitare il deploy automatico al push in Coolify per questa risorsa:
+   il workflow lo richiede solo dopo i test. Un webhook accettato avvia il
+   deploy; verificarne l'esito nei log di Coolify. Coolify ricostruisce la
+   punta corrente di `dev`: la pipeline controlla che non sia già cambiata,
+   ma un push tra quel controllo e il checkout potrebbe ancora far distribuire
+   un commit diverso da quello testato. Per garantire l'esatta revisione serve
+   distribuire immagini immutabili o configurare esplicitamente lo SHA.
+
+Non inserire il token nel repository. La beta e la produzione non condividono MongoDB; la libreria condivisa è
+accessibile alla beta solo in lettura.

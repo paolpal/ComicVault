@@ -221,6 +221,7 @@ class ComicController:
                     update_status('running', 'Scansione in corso: %s / %s fumetti.' % (processed, total),
                                   processed=processed, total=total)
                 scanner = OptimizedComicScanner(directory, mongo)
+                scanner.library_read_only = app.config['LIBRARY_READ_ONLY']
                 scanner.progress_callback = progress
                 scanner.scan_and_register_comics()
                 update_status('completed', 'Scansione completata.')

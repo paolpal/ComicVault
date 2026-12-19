@@ -201,7 +201,8 @@ class OptimizedComicScanner(ComicScanner):
         # A missing or unreadable library must never be treated as an empty one.
         comic_folders = os.listdir(self.root_path)
         known_comics = self.comic_repo.list_all()
-        marker = self._verify_library(comic_folders, known_comics)
+        read_only = getattr(self, 'library_read_only', False)
+        marker = None if read_only else self._verify_library(comic_folders, known_comics)
         folders = [name for name in comic_folders if os.path.isdir(os.path.join(self.root_path, name))]
         progress_callback = getattr(self, 'progress_callback', None)
         if progress_callback:
@@ -228,10 +229,15 @@ class OptimizedComicScanner(ComicScanner):
 
         # Re-read the marker and the directory before deleting anything.
         current_folders = os.listdir(self.root_path)
-        if self._verify_library(current_folders, known_comics) != marker:
+        if not read_only and self._verify_library(current_folders, known_comics) != marker:
             raise RuntimeError("La libreria è cambiata durante la scansione.")
         if set(current_folders) - {".comicvault-library-id"} != set(comic_folders) - {".comicvault-library-id"}:
             raise RuntimeError("La libreria è cambiata durante la scansione; riprova.")
+        if read_only:
+            # Without a writable library identity marker we cannot safely
+            # distinguish deleted comics from a disconnected/wrong mount.
+            self.logger.info("Scansione in sola lettura: rimozione dal catalogo disabilitata")
+            return
         missing = []
         for comic in known_comics:
             if not comic.path or comic.id is None:
