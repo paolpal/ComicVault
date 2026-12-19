@@ -1,0 +1,43 @@
+# Standalone beta stack. The shared library is mounted read-only.
+# Compose assigns names scoped to its project; no production volumes are shared.
+services:
+  comic-vault:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${BETA_HTTP_PORT:-25002}:5000"
+    environment:
+      BACKEND_URL: http://comic-vault-api:5000
+    depends_on:
+      - comic-vault-api
+
+  comic-vault-api:
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://comic-vault-db:27017/comic_vault
+      FLASK_DEBUG: "0"
+      LIBRARY_READ_ONLY: "1"
+    volumes:
+      - type: bind
+        source: /Comics
+        target: /data/comics
+        read_only: true
+        bind:
+          create_host_path: false
+    command: gunicorn -b 0.0.0.0:5000 run:app --workers 2 --threads 8
+    depends_on:
+      - comic-vault-db
+
+  comic-vault-db:
+    image: mongo:4.4.22
+    restart: unless-stopped
+    volumes:
+      - beta-mongo-data:/data/db
+
+volumes:
+  beta-mongo-data:

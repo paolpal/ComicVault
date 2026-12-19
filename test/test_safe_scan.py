@@ -88,3 +88,26 @@ def test_updated_comic_keeps_its_identifier(tmp_path):
     query = scanner.comic_repo.mongo.db['comics'].update_one.call_args.args[0]
     assert query == {'_id': comic.id}
     scanner.comic_repo.delete.assert_not_called()
+
+
+def test_read_only_library_never_writes_marker_or_deletes_missing_comics(tmp_path):
+    present_dir = tmp_path / 'present'
+    present_dir.mkdir()
+    missing = SimpleNamespace(id='missing', title='Missing', path=str(tmp_path / 'missing'))
+    scanner = setup_scanner(tmp_path, [missing])
+    scanner.library_read_only = True
+    scanner._process_comic_with_hash = MagicMock()
+    scanner.scan_and_register_comics()
+    assert not (tmp_path / '.comicvault-library-id').exists()
+    scanner.comic_repo.mongo.db['library_settings'].insert_one.assert_not_called()
+    scanner.comic_repo.delete.assert_not_called()
+    scanner._process_comic_with_hash.assert_called_once()
+
+
+def test_read_only_library_detects_directory_changes(tmp_path):
+    scanner = setup_scanner(tmp_path, [])
+    scanner.library_read_only = True
+    from unittest.mock import patch
+    with patch('app.services.scanner.os.listdir', side_effect=[[], ['new']]):
+        with pytest.raises(RuntimeError, match='cambiata'):
+            scanner.scan_and_register_comics()

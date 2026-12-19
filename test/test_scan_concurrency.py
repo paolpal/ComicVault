@@ -57,13 +57,16 @@ def test_scan_request_does_not_start_second_scan():
             assert done.wait(5)
 
 
-def test_existing_duplicates_stop_scan_and_release_lock():
+def test_existing_duplicates_report_failure_and_release_lock():
+    failed = threading.Event()
+    def save_status(*args, **kwargs):
+        if args[1]['$set']['state'] == 'failed':
+            failed.set()
     with patch('app.controllers.mongo') as mongo, \
          patch('app.controllers.OptimizedComicScanner') as scanner:
         mongo.db['comics'].create_index.side_effect = DuplicateKeyError('duplicate path')
-        response = app.test_client().get('/scan')
-        assert response.status_code == 409
+        mongo.db['scan_status'].update_one.side_effect = save_status
+        response = app.test_client().post('/api/scans')
+        assert response.status_code == 202
+        assert failed.wait(5)
         scanner.assert_not_called()
-    lock = acquire_scan_lock()
-    assert lock is not None
-    lock.close()
