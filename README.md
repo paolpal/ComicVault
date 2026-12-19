@@ -167,3 +167,16 @@ su `dev` richiede a Coolify il deploy via webhook autenticato. Per attivarlo:
 
 Non inserire il token nel repository. La beta e la produzione non condividono MongoDB; la libreria condivisa è
 accessibile alla beta solo in lettura.
+
+### Scheda CasaOS della beta
+
+Coolify deve avere attiva l'opzione **Preserve repository during deployment**:
+in questo modo il file generato `docker-compose.yaml` e `casaos.compose.yaml`
+restano nella directory dell'applicazione sul server. Il secondo file include il
+Compose generato e aggiunge i metadati della scheda CasaOS; non avvia servizi.
+Impostare in Coolify la variabile runtime `COMPOSE_FILE` al percorso assoluto
+di `casaos.compose.yaml` nella directory dell'applicazione. Coolify continua a
+usare il proprio file Compose esplicito per il deploy. L'icona `/img/comic-vault.png`
+deve essere presente nella home CasaOS; se cambia la porta beta, aggiornare
+anche `port_map` nel file della scheda. Dopo un deploy verificare che CasaOS
+mostri una sola app “ComicVault Beta” con stato e collegamento corretti.
