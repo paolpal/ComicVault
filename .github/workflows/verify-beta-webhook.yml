@@ -1,5 +1,7 @@
 name: Verify beta deployment webhook
-on: workflow_dispatch
+on:
+  push:
+    branches: [beta-cd]
 permissions:
   contents: read
 jobs:
