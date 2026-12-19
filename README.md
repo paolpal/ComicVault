@@ -139,8 +139,8 @@ docker compose exec comic-vault-db mongosh
 
 `docker-compose.beta.yml` definisce un'installazione separata dalla produzione:
 frontend sulla porta `25002` (modificabile con `BETA_HTTP_PORT`), backend e
-MongoDB dedicato. Impostare `BETA_COMICS_PATH` alla cartella **esistente della libreria** sul server: la beta la monta in sola
-lettura. In questa modalità lo scanner non scrive il file identificativo e non
+MongoDB dedicato. La beta monta `/Comics`, percorso della libreria sullo
+Zima, in sola lettura. In questa modalità lo scanner non scrive il file identificativo e non
 cancella dal database i fumetti rimossi dalla libreria; eventuali voci obsolete
 restano nel catalogo beta.
 
