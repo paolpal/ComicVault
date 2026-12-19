@@ -1,7 +1,10 @@
 from io import BytesIO
 import os
 import threading
-from flask import render_template, redirect, send_file, url_for, abort, flash, request, jsonify
+import json
+import time
+import uuid
+from flask import Response, redirect, send_file, url_for, abort, request, jsonify
 from app import app, mongo
 from app.models import Comic, Chapter
 from app.repositories.mongo.chapter import ChapterRepository
@@ -16,104 +19,54 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+def _comic_data(comic, include_chapters=False):
+    # Expose only fields needed by the interface, never filesystem paths or IDs.
+    fields = ('title', 'original_title', 'author', 'plot', 'year', 'genres', 'slug')
+    result = {field: getattr(comic, field, None) for field in fields}
+    if include_chapters:
+        chapter_fields = ('title', 'number', 'seq_number', 'page_count', 'rtl')
+        result['chapters'] = [
+            {field: getattr(chapter, field, None) for field in chapter_fields}
+            for chapter in comic.chapters
+        ]
+    return result
+
+
+def _read_scan_status(scan_id=None):
+    status = mongo.db['scan_status'].find_one({'_id': 'library'})
+    if scan_id and (not status or status.get('scan_id') != scan_id):
+        return {'scan_id': scan_id, 'state': 'starting', 'message': 'Preparazione della scansione.'}
+    if not status:
+        return {'state': 'idle', 'message': ''}
+    if status.get('state') == 'running':
+        lock = acquire_scan_lock()
+        if lock is not None:
+            try:
+                # A worker may have died while scanning. Do not leave a stale
+                # running indicator after its process has released the lock.
+                mongo.db['scan_status'].update_one(
+                    {'_id': 'library', 'scan_id': status.get('scan_id'), 'state': 'running'},
+                    {'$set': {'state': 'failed', 'message': 'Scansione interrotta. Riprova.'}})
+                status['state'] = 'failed'
+                status['message'] = 'Scansione interrotta. Riprova.'
+            finally:
+                lock.close()
+    return {key: status[key] for key in ('scan_id', 'state', 'message', 'processed', 'total') if key in status}
+
+
 class ComicController:
-    @staticmethod
-    @app.route('/')
-    @app.route('/home')
-    def index():
-        """
-        Visualizza la lista dei fumetti.
-        """
-        comic_repo = ComicRepository(mongo)
-        comics = comic_repo.list_all()
+    @app.route('/api/comics')
+    def list_comics():
+        comics = ComicRepository(mongo).list_all()
+        return jsonify([_comic_data(comic) for comic in comics])
 
-        comics = list(comics)  # Converti il cursore in una lista
-
-        for comic in comics:
-            cover = comic.cover
-            if cover:
-                if cover.startswith('http://') or cover.startswith('https://'):
-                    comic['cover'] = cover
-                else:
-                    comic['cover'] = url_for('static', filename='images/comic.jpg')
-            else:
-                comic['cover'] = url_for('static', filename='images/comic.jpg')
-
-
-        return render_template('home.html', comics=comics)
-    
-    @app.route('/continue-reading')
-    def continue_reading():
-        """
-        Visualizza la pagina "Continua a leggere" (basata su LocalStorage).
-        """
-        return render_template('continue_reading.html')
-    
-    @app.route('/comic/<string:comic_slug>')
-    @app.route('/comic/<string:comic_slug>/<int:page_number>')
-    def view_comic(comic_slug, page_number=1):
-        """
-        Visualizza i dettagli di un fumetto, inclusi i capitoli.
-        """
-        comic_repo = ComicRepository(mongo)
-        comic_slug = str(comic_slug)
-        comic = comic_repo.get_by_slug(comic_slug)
-
+    @app.route('/api/comics/<string:comic_slug>')
+    def comic_details(comic_slug):
+        comic = ComicRepository(mongo).get_by_slug(comic_slug)
         if comic is None:
             abort(404, description="Comic not found.")
-
-        chapters_per_page = app.config['CHAPTERS_PER_PAGE']
-        offset = (page_number - 1) * chapters_per_page
-        
-        # Recupera solo i capitoli necessari per la pagina corrente
-        chapters = comic['chapters'][offset:offset + chapters_per_page]
-        
-        # Calcola il numero totale di pagine
-        total_chapters = len(comic['chapters'])
-        total_pages = (total_chapters + chapters_per_page - 1) // chapters_per_page
-        
-        return render_template('comic.html', comic=comic, chapters=chapters, page_number=page_number, total_pages=total_pages)
-
-    @app.route('/comic/<string:comic_slug>/chapter/<float:chapter_seq_number>', methods=['GET'])
-    def view_chapter(comic_slug, chapter_seq_number):
-        """
-        Visualizza le immagini di un capitolo specifico del fumetto.
-
-        :param comic_slug: slug del fumetto
-        :param chapter_number: numero del capitolo
-        :return: Renderizza la pagina del capitolo o restituisce un errore
-        """
-
-        comic_slug = str(comic_slug)
-        chapter_seq_number = float(chapter_seq_number)
-
-        # Recupera il fumetto dal database
-        comic_repo = ComicRepository(mongo)
-        chapter_repo = ChapterRepository(mongo)
-        comic = comic_repo.get_by_slug(comic_slug)
-
-        if comic is None:
-            abort(404, description="Comic not found.")        
-
-        logger.info(f"Requesting chapter {chapter_seq_number} for comic {comic_slug}")
-
-        # Recupera il capitolo dal database
-        chapter = chapter_repo.get_by_number(comic_slug, chapter_seq_number)
-        if chapter is None:
-            abort(404, description="Chapter not found.")
-
-        logger.info(f"Chapter retrieved: {chapter.__dict__}")
-
-        images = chapter['page_count']
-        chapter_index = comic['chapters'].index(chapter)
-        page = chapter_index // app.config['CHAPTERS_PER_PAGE'] + 1
-
-        chapters:list[Chapter] = comic['chapters']
-
-        prev_ch = chapters[chapters.index(chapter) - 1]["seq_number"] if chapters.index(chapter) > 0 else None
-        next_ch = chapters[chapters.index(chapter) + 1]["seq_number"] if chapters.index(chapter) < len(chapters) - 1 else None
-
-        return render_template('chapter.html', comic=comic, chapter=chapter, images=images, page=page, prev=prev_ch, next=next_ch)
+        return jsonify(comic=_comic_data(comic, include_chapters=True),
+                       chapters_per_page=app.config['CHAPTERS_PER_PAGE'])
 
     @app.route('/comic/<string:comic_slug>/chapter/<float:chapter_seq_number>/<int:page_number>')
     def view_page(comic_slug, chapter_seq_number, page_number):
@@ -247,72 +200,84 @@ class ComicController:
             abort(500, description=str(e))
 
         
-    @app.route('/scan')
-    def scan_comics():
-        """
-        Avvia la scansione dei fumetti in background.
-        Restituisce immediatamente una risposta per evitare timeout.
-        """
-        directory_to_scan = app.config['COMICS_FOLDER']
+    @app.route('/api/scans', methods=['POST'])
+    def start_scan():
         lock = acquire_scan_lock()
         if lock is None:
-            logger.info("A comic scan is already running")
-            return redirect(url_for('index', scan='running'))
+            return jsonify(state='running', message='Una scansione è già in corso.'), 409
 
-        try:
-            # The database constraint also protects against concurrent writers.
-            mongo.db["comics"].create_index("path", unique=True, name="unique_comic_path")
-            mongo.db["scan_status"].update_one(
-                {"_id": "library"}, {"$set": {"state": "running", "message": "Scansione in corso."}}, upsert=True
-            )
-        except DuplicateKeyError:
-            lock.close()
-            logger.error("Cannot start scan: duplicate comic paths exist in the database")
-            return "Cannot start scan: duplicate comic paths exist in the database.", 409
-        except PyMongoError:
-            lock.close()
-            logger.exception("Cannot prepare the comic scan")
-            return "Cannot start scan: database unavailable or index creation failed.", 503
-        except Exception:
-            lock.close()
-            raise
+        scan_id = uuid.uuid4().hex
+        directory = app.config['COMICS_FOLDER']
 
-        def scan_in_background():
+        def update_status(state, message, **extra):
+            status = dict(scan_id=scan_id, state=state, message=message, **extra)
+            mongo.db['scan_status'].update_one({'_id': 'library'}, {'$set': status}, upsert=True)
+
+        def run_scan():
             try:
-                logger.info("Starting background comic scan...")
-                scanner = OptimizedComicScanner(directory_to_scan, mongo)
+                update_status('running', 'Preparazione della scansione.', processed=0, total=None)
+                mongo.db['comics'].create_index('path', unique=True, name='unique_comic_path')
+                def progress(processed, total):
+                    update_status('running', 'Scansione in corso: %s / %s fumetti.' % (processed, total),
+                                  processed=processed, total=total)
+                scanner = OptimizedComicScanner(directory, mongo)
+                scanner.progress_callback = progress
                 scanner.scan_and_register_comics()
-                mongo.db["scan_status"].update_one(
-                    {"_id": "library"}, {"$set": {"state": "completed", "message": "Scansione completata."}}
-                )
-                logger.info("Background comic scan completed successfully")
+                update_status('completed', 'Scansione completata.')
             except Exception as exc:
-                logger.exception("Error during background scan")
+                logger.exception('Comic scan failed')
+                message = ('Scansione impossibile: percorsi duplicati nel database.'
+                           if isinstance(exc, DuplicateKeyError) else 'Scansione non riuscita: ' + str(exc))
                 try:
-                    mongo.db["scan_status"].update_one(
-                        {"_id": "library"}, {"$set": {"state": "failed", "message": str(exc)}}
-                    )
-                except PyMongoError:
-                    logger.exception("Cannot save scan status")
+                    update_status('failed', message)
+                except Exception:
+                    logger.exception('Cannot save scan status')
             finally:
                 lock.close()
 
         try:
-            scan_thread = threading.Thread(target=scan_in_background, daemon=True)
-            scan_thread.start()
+            threading.Thread(target=run_scan, daemon=True).start()
         except Exception:
             lock.close()
-            raise
+            logger.exception('Cannot start scan thread')
+            return jsonify(state='failed', message='Impossibile avviare la scansione.'), 503
+        return jsonify(scan_id=scan_id, state='starting'), 202
 
-        logger.info("Scan started in background")
-        return redirect(url_for('index', scan='started'))
+    @app.route('/scan')
+    def scan_comics():
+        # Preserve old bookmarks; the interface itself uses POST /api/scans.
+        response, status = ComicController.start_scan()
+        if status == 202:
+            return redirect('/?scan=started')
+        if status == 409:
+            return redirect('/?scan=running')
+        return response, status
 
-
-
-
+    @app.route('/api/scans/status')
     @app.route('/scan/status')
     def scan_status():
-        status = mongo.db["scan_status"].find_one({"_id": "library"})
-        if not status:
-            return jsonify(state="idle", message="")
-        return jsonify(state=status.get("state", "idle"), message=status.get("message", ""))
+        try:
+            return jsonify(_read_scan_status(request.args.get('scan_id')))
+        except PyMongoError:
+            logger.exception('Cannot read scan status')
+            return jsonify(state='failed', message='Stato della scansione non disponibile.'), 503
+
+    @app.route('/api/scans/events')
+    def scan_events():
+        scan_id = request.args.get('scan_id')
+        def events():
+            last = None
+            while True:
+                try:
+                    status = _read_scan_status(scan_id)
+                except PyMongoError:
+                    status = {'state': 'unavailable', 'message': 'Stato della scansione non disponibile.'}
+                payload = json.dumps(status, ensure_ascii=True, separators=(',', ':'))
+                if payload != last:
+                    yield 'data: ' + payload + '\n\n'
+                    last = payload
+                else:
+                    yield ': heartbeat\n\n'
+                time.sleep(2)
+        return Response(events(), mimetype='text/event-stream', headers={
+            'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no'})
