@@ -1,0 +1,27 @@
+name: Verify beta deployment webhook
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/beta-cd'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request test deployment
+        env:
+          COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_BETA_DEPLOY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_BETA_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          for name in COOLIFY_DEPLOY_WEBHOOK COOLIFY_TOKEN CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then echo "Missing $name" >&2; exit 1; fi
+          done
+          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+            --output /tmp/coolify-deploy-response.json --write-out '%{http_code}' \
+            --request POST "$COOLIFY_DEPLOY_WEBHOOK" \
+            --header "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            --header "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN")
+          if [ "$http_status" != 200 ]; then echo "HTTP $http_status" >&2; exit 1; fi
+          python -c 'import json; d=json.load(open("/tmp/coolify-deploy-response.json")); assert d.get("deployments"), "No deployment was queued"'
