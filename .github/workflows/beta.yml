@@ -34,6 +34,20 @@ jobs:
         run: node test/test_scan_ui.js
       - name: Validate beta Compose
         run: docker compose -f docker-compose.beta.yml config --quiet
+      - name: Validate CasaOS discovery Compose
+        run: |
+          mkdir -p "$RUNNER_TEMP/casaos-check"
+          cp docker-compose.beta.yml "$RUNNER_TEMP/casaos-check/docker-compose.yaml"
+          cp casaos.compose.yaml "$RUNNER_TEMP/casaos-check/casaos.compose.yaml"
+          docker compose -f "$RUNNER_TEMP/casaos-check/casaos.compose.yaml" config --format json > "$RUNNER_TEMP/casaos-check/config.json"
+          python - "$RUNNER_TEMP/casaos-check/config.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              config = json.load(f)
+          assert set(config['services']) == {'comic-vault', 'comic-vault-api', 'comic-vault-db'}
+          assert config['x-casaos']['main'] == 'comic-vault'
+          assert config['x-casaos']['port_map'] == '25002'
+          PY
       - name: Build beta images
         run: docker compose -f docker-compose.beta.yml build
 
