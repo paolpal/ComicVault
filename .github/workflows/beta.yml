@@ -1,18 +1,24 @@
-name: Beta CI and deployment
+name: ComicVault CI and deployment
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment to request after the checks
+        type: choice
+        options: [beta, production]
+        default: beta
 
 permissions:
   contents: read
 
 concurrency:
-  group: beta-${{ github.ref }}
-  cancel-in-progress: true
+  group: comicvault-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -71,7 +77,7 @@ jobs:
 
   deploy:
     # Never deploy pull requests or manual runs from another branch.
-    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.target == 'beta')
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -115,4 +121,51 @@ jobs:
             exit 1
           fi
           python -c 'import json; d=json.load(open("/tmp/coolify-deploy-response.json")); assert d.get("deployments"), "No deployment was queued"'
+
+  deploy-production:
+    # Manual runs redeploy the current main configured in Coolify, even when
+    # dispatched from a feature branch to test the workflow before merging.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.target == 'production')
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency:
+      group: comicvault-production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Check that the tested commit is still the tip of main
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$EVENT_NAME" = 'workflow_dispatch' ] || [ "$current_sha" = "$TESTED_SHA" ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            echo 'A newer main commit exists; its workflow will handle deployment.'
+          fi
+      - name: Request production deployment in Coolify
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_PRODUCTION_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$COOLIFY_TOKEN" ] || [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+            echo 'Coolify or Cloudflare Access deployment secrets are missing.' >&2
+            exit 1
+          fi
+          http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+            --output /tmp/coolify-production-response.json --write-out '%{http_code}' \
+            --request POST 'https://coolify.palumbolab.xyz/api/v1/deploy?uuid=7erzkbwj4izms5dezezdgeil' \
+            --header "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            --header "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN")
+          if [ "$http_status" != 200 ]; then
+            echo "Coolify production deployment request failed (HTTP $http_status)." >&2
+            exit 1
+          fi
+          python -c 'import json; d=json.load(open("/tmp/coolify-production-response.json")); assert d.get("deployments"), "No deployment was queued"'
 
