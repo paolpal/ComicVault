@@ -2,16 +2,30 @@ services:
   comic-vault:
     build:
       context: .
-      target: production
+      dockerfile: frontend/Dockerfile
     container_name: comic-vault
+    restart: unless-stopped
     ports:
       - "25000:5000"
+    environment:
+      - BACKEND_URL=http://comic-vault-api:5000
+    depends_on:
+      - comic-vault-api
+    networks:
+      - comic-vault-network
+
+  comic-vault-api:
+    build:
+      context: .
+      target: production
+    container_name: comic-vault-api
+    restart: unless-stopped
     environment:
       - MONGO_URI=mongodb://comic-vault-db:27017/comic_vault
       - FLASK_DEBUG=0
     volumes:
       - ${COMICS_VOLUME_PATH:-${HOME}/Comics}:/data/comics
-    command: gunicorn -b 0.0.0.0:5000 run:app --workers 4
+    command: gunicorn -b 0.0.0.0:5000 run:app --workers 2 --threads 8
     depends_on:
       - comic-vault-db
     networks:
@@ -20,17 +34,19 @@ services:
   comic-vault-db:
     image: mongo:4.4.22
     container_name: comic-vault-db
+    restart: unless-stopped
     volumes:
       - mongo-data:/data/db
     networks:
       - comic-vault-network
 
   tunnel:
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     container_name: comic-vault-tunnel
     command: tunnel --no-autoupdate run
     environment:
-      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
     restart: unless-stopped
     depends_on:
       - comic-vault

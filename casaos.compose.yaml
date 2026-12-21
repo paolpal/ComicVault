@@ -1,0 +1,13 @@
+# CasaOS legge questo file; Coolify genera docker-compose.yaml durante il deploy.
+# Non usare questo file per avviare lo stack.
+include:
+  - docker-compose.yaml
+x-casaos:
+  main: comic-vault
+  title:
+    en_us: ComicVault Beta
+  icon: /img/comic-vault.png
+  scheme: http
+  port_map: "25002"
+  index: /
+  is_uncontrolled: true

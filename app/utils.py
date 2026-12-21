@@ -145,7 +145,7 @@ def generate_slug(title, language=None, version=None):
     slug = slugify(base)
     return slug
 
-def calculate_comic_hash(comic_path):
+def calculate_comic_hash(comic_path, strict=False):
     """
     Calcola hash per un fumetto basato su metadati e struttura dei file.
     Include tutti i metadata.json (fumetto e capitoli) nel calcolo dell'hash.
@@ -161,7 +161,11 @@ def calculate_comic_hash(comic_path):
     items = []
     metadata_files = []
     
-    for root, dirs, files in os.walk(comic_path):
+    def on_walk_error(error):
+        if strict:
+            raise error
+
+    for root, dirs, files in os.walk(comic_path, onerror=on_walk_error):
         for file in sorted(files):  # Ordine consistente
             file_path = os.path.join(root, file)
             try:
@@ -178,7 +182,8 @@ def calculate_comic_hash(comic_path):
                     file_info = f"{rel_path}:{stat.st_size}:{stat.st_mtime}"
                     items.append(file_info)
             except (OSError, ValueError):
-                # Ignora file non accessibili
+                if strict:
+                    raise
                 continue
     
     # Aggiungi prima tutti i metadata.json (ordinati per path)
@@ -191,7 +196,7 @@ def calculate_comic_hash(comic_path):
     
     return hash_md5.hexdigest()
 
-def calculate_chapter_hash(chapter_path, is_archive=False):
+def calculate_chapter_hash(chapter_path, is_archive=False, strict=False):
     """
     Calcola hash per un singolo capitolo.
     
@@ -210,6 +215,8 @@ def calculate_chapter_hash(chapter_path, is_archive=False):
                 for chunk in iter(lambda: f.read(4096), b""):
                     hash_md5.update(chunk)
         except (OSError, IOError):
+            if strict:
+                raise
             # Se non riusciamo a leggere il file, usa solo il nome e la dimensione
             try:
                 stat = os.stat(chapter_path)
@@ -230,6 +237,8 @@ def calculate_chapter_hash(chapter_path, is_archive=False):
                     file_info = f"{img_name}:{stat.st_size}:{stat.st_mtime}"
                     items.append(file_info)
                 except OSError:
+                    if strict:
+                        raise
                     continue
             
             # Aggiungi tutti gli item ordinati
@@ -243,6 +252,8 @@ def calculate_chapter_hash(chapter_path, is_archive=False):
                     hash_md5.update(f.read())
                     
         except Exception as e:
+            if strict:
+                raise
             # Fallback: usa solo il nome della directory
             hash_md5.update(os.path.basename(chapter_path).encode('utf-8'))
     

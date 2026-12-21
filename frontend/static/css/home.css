@@ -56,7 +56,7 @@ body {
 	color: white;
   text-decoration: none;
 }
-.navbar .nav-icons i:hover {
+.navbar .nav-icons a:hover {
 	background-color: #8c0001; /* porpora */
 }
 .navbar .nav-icons a{
@@ -156,4 +156,51 @@ body {
 	margin-top: 50px;
 	font-size: 18px;
 	width: 100%;
+}
+
+/* Keep scan updates available to assistive technology without adding a panel. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+}
+
+.navbar .nav-icons .scan-running i:before {
+    display: inline-block;
+    -webkit-animation: scan-spin 1.2s linear infinite;
+    animation: scan-spin 1.2s linear infinite;
+}
+
+@-webkit-keyframes scan-spin {
+    from { -webkit-transform: rotate(0deg); }
+    to { -webkit-transform: rotate(360deg); }
+}
+
+@keyframes scan-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.scan-toast {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    top: 76px;
+    right: 16px;
+    padding: 14px 18px;
+    color: #fff;
+    background: #252525;
+    border-left: 3px solid #bd2026;
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    font-size: 14px;
+}
+
+.scan-toast.visible {
+    display: block;
 }

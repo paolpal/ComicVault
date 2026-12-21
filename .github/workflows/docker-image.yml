@@ -1,4 +1,4 @@
-name: Build and Push Docker Image
+name: Build and Push Docker Images
 
 on:
   push:
@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout code
@@ -23,10 +26,21 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
+      # The application is now two services. Keep the legacy comic-vault:latest
+      # untouched: replacing it with the API alone would break existing users.
+      - name: Build and push API image
         uses: docker/build-push-action@v2
         with:
           context: .
+          target: production
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/comic-vault:latest
+          tags: ghcr.io/${{ github.repository_owner }}/comic-vault-api:latest
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v2
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/comic-vault-frontend:latest
 
