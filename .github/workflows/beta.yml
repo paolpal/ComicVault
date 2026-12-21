@@ -4,7 +4,7 @@ on:
   push:
     branches: [dev]
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,24 @@ jobs:
         run: node test/test_scan_ui.js
       - name: Validate beta Compose
         run: docker compose -f docker-compose.beta.yml config --quiet
+      - name: Validate production Compose and CasaOS discovery
+        run: |
+          mkdir -p "$RUNNER_TEMP/production-check"
+          cp docker-compose.coolify-production.yml "$RUNNER_TEMP/production-check/docker-compose.yaml"
+          cp casaos.production.compose.yaml "$RUNNER_TEMP/production-check/casaos.production.compose.yaml"
+          docker compose -f "$RUNNER_TEMP/production-check/casaos.production.compose.yaml" config --format json > "$RUNNER_TEMP/production-check/config.json"
+          python - "$RUNNER_TEMP/production-check/config.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              config = json.load(f)
+          assert set(config['services']) == {'comic-vault', 'comic-vault-api', 'comic-vault-db'}
+          assert config['volumes']['mongo-data']['external'] is True
+          assert config['volumes']['mongo-data']['name'] == 'comic-vault_mongo-data'
+          mount = config['services']['comic-vault-api']['volumes'][0]
+          assert mount['source'] == '/Comics' and not mount.get('read_only', False)
+          assert config['x-casaos']['main'] == 'comic-vault'
+          assert config['x-casaos']['port_map'] == '25000'
+          PY
       - name: Validate CasaOS discovery Compose
         run: |
           mkdir -p "$RUNNER_TEMP/casaos-check"

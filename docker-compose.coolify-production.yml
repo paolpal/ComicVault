@@ -1,0 +1,43 @@
+# Production migration: the external volume is already used by the legacy stack.
+# Stop its MongoDB before starting this stack; never run both against the volume.
+services:
+  comic-vault:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "25000:5000"
+    environment:
+      BACKEND_URL: http://comic-vault-api:5000
+    depends_on:
+      - comic-vault-api
+
+  comic-vault-api:
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://comic-vault-db:27017/comic_vault
+      FLASK_DEBUG: "0"
+    volumes:
+      - type: bind
+        source: /Comics
+        target: /data/comics
+        bind:
+          create_host_path: false
+    command: gunicorn -b 0.0.0.0:5000 run:app --workers 2 --threads 8
+    depends_on:
+      - comic-vault-db
+
+  comic-vault-db:
+    image: mongo:4.4.22
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:
+    external: true
+    name: comic-vault_mongo-data
