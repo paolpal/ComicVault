@@ -40,6 +40,7 @@
             lastShown = n;
         }
         picker.value = String(page);
+        if (picker.pagePickerUpdate) picker.pagePickerUpdate();
         content.scrollTop = 0;
     }
 

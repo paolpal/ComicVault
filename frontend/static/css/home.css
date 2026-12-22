@@ -34,10 +34,13 @@ body:before {
 	top: 0;
 	left: 0;
 	box-sizing: border-box;
+	z-index: 10;
 }
 .navbar .nav-left {
 	display: flex;
 	align-items: center;
+	min-width: 0;
+	flex: 1 1 auto;
 }
 .navbar .nav-icon {
 	width: 60px;
@@ -46,14 +49,19 @@ body:before {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	flex: 0 0 60px;
 }
 .navbar .title {
 	font-size: 24px;
 	padding-left: 20px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .navbar .nav-icons {
 	display: flex;
 	align-items: center;
+	flex: 0 0 auto;
 }
 .navbar .nav-icons i {
 	width: 60px;
@@ -157,7 +165,7 @@ body:before {
 }
 .page-numbers { display: flex; align-items: center; }
 .pagination button, .pagination .page-ellipsis {
-	width: 48px;
+	width: 60px;
 	height: 60px;
 	border: 0;
 	background: transparent;
@@ -166,16 +174,9 @@ body:before {
 	cursor: pointer;
 }
 .pagination button:hover, .pagination button.active { background: #8c0001; }
+.pagination .page-numbers button { font-style: italic; }
 .pagination .page-ellipsis { display: flex; align-items: center; justify-content: center; opacity: 0.5; cursor: default; }
 .page-picker { display: none; }
-.page-picker select {
-	color: white;
-	background: #333;
-	border: 1px solid #666;
-	border-radius: 4px;
-	font-size: 16px;
-	padding: 8px;
-}
 @media (max-width: 700px) {
 	.page-numbers { display: none; }
 	.page-picker { display: block; }

@@ -6,7 +6,8 @@
     <title>Comic Vault</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/page_picker.css') }}?v=8">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.ico') }}">
@@ -23,7 +24,7 @@
         <div class="nav-icons">
             <nav class="pagination" aria-label="Pagine della libreria" hidden>
                 <span id="page-numbers" class="page-numbers"></span>
-                <label class="page-picker"><span class="visually-hidden">Pagina della libreria</span><select id="page-select" aria-label="Pagina della libreria"></select></label>
+                <div class="page-picker"><select id="page-select" aria-label="Pagina della libreria"></select></div>
             </nav>
             <a href="{{ url_for('scan_comics')}}" id="scan-button" title="Avvia scansione"><i class="fa-solid fa-rotate"></i></a>
             <a href="#" id="fullscreen-btn" title="Toggle Fullscreen"><i class="fas fa-expand" id="fullscreen-icon"></i></a>
@@ -53,7 +54,8 @@
             {% endfor %}
         </div>
     </div>
-    <script src="{{ url_for('static', filename='js/home.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/home.js') }}?v=5"></script>
+    <script src="{{ url_for('static', filename='js/page_picker.js') }}?v=3"></script>
     <script src="{{ url_for('static', filename='js/fullscreen.js') }}?v=3"></script>
     <script src="{{ url_for('static', filename='js/scan_status.js') }}?v=4"></script>
     {% include 'settings.html' %}
