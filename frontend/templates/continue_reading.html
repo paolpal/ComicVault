@@ -6,7 +6,7 @@
     <title>Continue Reading - Comic Vault</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=8">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
 <body>
@@ -16,6 +16,13 @@
                 <i class="fas fa-bars"></i>
             </div>
             <div class="title">Continue Reading</div>
+        </div>
+        <div class="nav-icons">
+            <nav class="pagination" aria-label="Pagine della cronologia" hidden>
+                <span id="page-numbers" class="page-numbers"></span>
+                <label class="page-picker"><span class="visually-hidden">Pagina della cronologia</span><select id="page-select" aria-label="Pagina della cronologia"></select></label>
+            </nav>
+            <a href="#" id="fullscreen-btn" title="Toggle Fullscreen"><i class="fas fa-expand" id="fullscreen-icon"></i></a>
         </div>
     </div>
     <div class="sidebar">
@@ -28,12 +35,13 @@
         <a href="#"><i class="fa-solid fa-gear"></i></a>
     </div>
     <div class="content">
-        <div class="comics-grid" id="history-grid">
+        <div class="comics-grid" id="history-grid" data-card-extra="12">
             <!-- Populated by JS -->
         </div>
     </div>
     <script src="{{ url_for('static', filename='js/fullscreen.js') }}?v=3"></script>
-    <script src="{{ url_for('static', filename='js/continue_reading.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/continue_reading.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/home.js') }}?v=4"></script>
     {% include 'settings.html' %}
 </body>
 </html>

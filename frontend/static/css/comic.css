@@ -6,11 +6,19 @@ body {
 	margin: 0;
 	font-family: Arial, sans-serif;
 	color: white;
+	background: #000;
+}
+body:before {
+	content: '';
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: -1;
 	background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 1)),
-			url('/static/images/comic-background.jpg') no-repeat center center fixed;
+		url('/static/images/comic-background.jpg') no-repeat center center;
 	background-size: cover;
-	background-attachment: fixed;
-
 }
 .navbar, .sidebar, .top-right {
 	background-color: rgba(27, 27, 27, 0.9);
@@ -26,10 +34,13 @@ body {
 	top: 0;
 	left: 0;
 	box-sizing: border-box;
+	z-index: 10;
 }
 .navbar .nav-left {
 	display: flex;
 	align-items: center;
+	min-width: 0;
+	flex: 1 1 auto;
 }
 .navbar .nav-icon {
 	width: 60px;
@@ -38,15 +49,25 @@ body {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	flex: 0 0 60px;
 }
 .navbar .title {
 	font-size: 24px;
 	padding-left: 20px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .navbar .nav-icons {
 	display: flex;
 	align-items: center;
+	flex: 0 0 auto;
 }
+.chapter-pages { display: flex; align-items: center; }
+.page-ellipsis { width: 48px; text-align: center; color: #999; }
+.chapter-page-picker { display: none; }
+.chapter-page-picker select { background: #333; color: white; border: 1px solid #666; border-radius: 4px; padding: 8px; font-size: 16px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 .navbar .nav-icons i {
 	width: 60px;
 	height: 60px;
@@ -104,64 +125,77 @@ body {
 .comic-header {
 	display: flex;
 	align-items: flex-start;
-	margin-bottom: 40px;
+	margin: 0 0 36px;
+	width: 100%;
 }
 .comic-header img {
-	max-width: 300px;
+	width: 200px;
+	max-width: 30%;
 	height: auto;
 	border-radius: 5px;
-	margin-right: 20px;
+	margin-right: 28px;
 }
 .comic-details {
-	max-width: 600px;
+	max-width: 780px;
+	min-width: 0;
 }
 .comic-title {
-	font-size: 32px;
-	margin-bottom: 10px;
+	font-size: 28px;
+	margin-bottom: 14px;
 }
 .comic-meta {
 	font-size: 14px;
-	color: #999;
-	margin-bottom: 20px;
+	line-height: 1.5;
+	color: #c4c4c4;
 }
+.comic-meta p { margin: 0 0 10px; }
 .chapter-list {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: space-evenly;
-	gap: 10px;
+	justify-content: flex-start;
+	width: 100%;
+	margin: 0 auto;
 }
 .chapter {
-	padding: 10px;
-	border-radius: 5px;
+	box-sizing: border-box;
 	cursor: pointer;
 	text-align: left;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	width: fit-content;
-	max-width: 150px;
+	width: 165px;
+	margin: 0 10px 24px 0;
 }
 
 .chapter a {
 	color: white;
 	text-decoration: none;
-	display: flex;
-	flex-direction: column;
+	display: block;
 }
-
+.chapter-cover { display: flex; align-items: center; justify-content: center; height: 220px; }
 .chapter img {
 	max-width: 100%;
+	max-height: 100%;
 	border-radius: 5px;
-	margin-bottom: 10px;
 }
 
 .chapter-title {
-	font-size: 16px;
-	margin-bottom: 5px;
+	font-size: 14px;
+	line-height: 17px;
+	margin: 8px 0 4px;
 }
 
 .chapter-meta {
-	font-size: 14px;
+	font-size: 12px;
 	color: #999;
+}
+.empty-state { color: #aaa; }
+@media (max-width: 900px) {
+	.chapter-pages { display: none; }
+	.chapter-page-picker { display: block; }
+	.navbar .title { font-size: 18px; padding-left: 12px; }
+}
+@media (max-width: 500px) {
+	.content { padding: 14px; }
+	.comic-header img { width: 110px; margin-right: 16px; }
+	.comic-title { font-size: 22px; }
+	.navbar .nav-icons i { width: 44px; }
+	.chapter { width: calc(50% - 10px); }
 }

@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/comic.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/comic.css') }}?v=11">
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <link rel="apple-touch-icon-precomposed" href="{{ url_for('static', filename='favicon.ico') }}">
@@ -21,11 +21,11 @@
             <div class="title">{{ comic.title }}</div>
         </div>
         <div class="nav-icons">
-            <!--NAVIGAZIONE-->
+            <nav class="chapter-pages" aria-label="Pagine dei capitoli">
             {% if page_number > 3 %}
                 <a href="{{ url_for('view_comic', comic_slug=comic['slug']) }}"><i>1</i></a>
                 {% if page_number >= 5 %}
-                    <a href="#" class="disabled"><i>...</i></a>
+                    <span class="page-ellipsis" aria-hidden="true">...</span>
                 {% endif %}
             {% endif %}
 
@@ -37,11 +37,20 @@
 
             {% if page_number < total_pages - 2 %}
                 {% if page_number <= total_pages - 4 %}
-                    <a href="#" class="disabled"><i>...</i></a>
+                    <span class="page-ellipsis" aria-hidden="true">...</span>
                 {% endif %}
                 <a href="{{ url_for('view_comic', comic_slug=comic['slug'], page_number=total_pages) }}"><i>{{ total_pages }}</i></a>
             {% endif %}
-            <!--FINE NAVIGAZIONE-->
+            </nav>
+            {% if total_pages > 1 %}
+            <label class="chapter-page-picker"><span class="visually-hidden">Pagina dei capitoli</span>
+                <select aria-label="Pagina dei capitoli" onchange="if (this.value) window.location.href = this.value">
+                    {% for page in range(1, total_pages + 1) %}
+                    <option value="{{ url_for('view_comic', comic_slug=comic['slug'], page_number=page) }}"{% if page == page_number %} selected{% endif %}>{{ page }} / {{ total_pages }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% endif %}
             <a href="{{ url_for('index')}}"><i class="fa-solid fa-arrow-left"></i></a>
             <a href="#" id="fullscreen-btn" title="Toggle Fullscreen"><i class="fas fa-expand" id="fullscreen-icon"></i></a>
         </div>
@@ -81,16 +90,18 @@
             {% for chapter in chapters %}
 				<div class="chapter">
 					<a href="{{ url_for('view_chapter', comic_slug=comic.slug, chapter_seq_number=chapter.seq_number) }}">
-						<img src="{{ url_for('view_cover', comic_slug=comic.slug, chapter_seq_number=chapter.seq_number) }}" alt="Cover">
+						<span class="chapter-cover"><img loading="lazy" src="{{ url_for('view_cover', comic_slug=comic.slug, chapter_seq_number=chapter.seq_number) }}" alt=""></span>
 						<div class="chapter-title">{{ chapter.title }}</div>
 						<div class="chapter-meta">Chapter {{ chapter.number }}</div>
 					</a>
 				</div>
+			{% else %}
+            <p class="empty-state">Nessun capitolo disponibile.</p>
 			{% endfor %}
-            <!-- Aggiungere altri capitoli come necessario -->
         </div>
     </div>
     <script src="{{ url_for('static', filename='js/fullscreen.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/comic_layout.js') }}?v=3"></script>
     {% include 'settings.html' %}
 </body>
 </html>
