@@ -1,25 +1,52 @@
 document.addEventListener("DOMContentLoaded", function() {
     var modal = document.getElementById("settingsModal");
+    var closeBtn = document.querySelector(".close-modal");
+    var opener;
+    function closeSettings() {
+        modal.style.display = "none";
+        modal.setAttribute("aria-hidden", "true");
+        if (opener) opener.focus();
+    }
     // find all gear icons
     var gearIcons = document.querySelectorAll(".fa-gear");
     for (var i = 0; i < gearIcons.length; i++) {
         var btn = gearIcons[i].parentElement;
         btn.addEventListener("click", function(e) {
             e.preventDefault();
+            opener = this;
             modal.style.display = "block";
+            modal.setAttribute("aria-hidden", "false");
+            closeBtn.focus();
         });
     }
 
-    var closeBtn = document.querySelector(".close-modal");
     if (closeBtn) {
         closeBtn.addEventListener("click", function() {
-            modal.style.display = "none";
+            closeSettings();
         });
     }
 
     window.addEventListener("click", function(event) {
         if (event.target == modal) {
-            modal.style.display = "none";
+            closeSettings();
+        }
+    });
+    document.addEventListener("keydown", function(event) {
+        if (modal.style.display !== "block") return;
+        if (event.key === "Escape" || event.keyCode === 27) {
+            event.preventDefault();
+            closeSettings();
+        } else if (event.key === "Tab" || event.keyCode === 9) {
+            var buttons = modal.querySelectorAll("button");
+            var first = buttons[0];
+            var last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
         }
     });
 
@@ -45,6 +72,7 @@ document.addEventListener("DOMContentLoaded", function() {
     for (var j = 0; j < resBtns.length; j++) {
         if (resBtns[j].getAttribute("data-res") === currentRes) {
             resBtns[j].className += " active";
+            resBtns[j].setAttribute("aria-pressed", "true");
         }
         resBtns[j].addEventListener("click", function() {
             var res = this.getAttribute("data-res");

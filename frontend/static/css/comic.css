@@ -66,8 +66,6 @@ body:before {
 .chapter-pages { display: flex; align-items: center; }
 .page-ellipsis { width: 48px; text-align: center; color: #999; }
 .chapter-page-picker { display: none; }
-.chapter-page-picker select { background: #333; color: white; border: 1px solid #666; border-radius: 4px; padding: 8px; font-size: 16px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 .navbar .nav-icons i {
 	width: 60px;
 	height: 60px;
