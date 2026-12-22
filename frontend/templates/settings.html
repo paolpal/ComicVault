@@ -1,15 +1,19 @@
-<div id="settingsModal" class="modal">
-    <div class="modal-content">
-        <span class="close-modal">&times;</span>
-        <h2>Settings</h2>
+<div id="settingsModal" class="modal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-header">
+            <h2 id="settings-title">Settings</h2>
+            <button type="button" class="close-modal" aria-label="Close settings">&times;</button>
+        </div>
         <div class="settings-option">
-            <label>Image Resolution</label>
-            <p style="font-size: 0.8em; color: #ccc;">Lower resolution saves memory and is faster on older devices.</p>
-            <button class="res-btn" data-res="low">Low (Fastest)</button>
-            <button class="res-btn" data-res="medium">Medium</button>
-            <button class="res-btn" data-res="high">High (Original)</button>
+            <h3>Image Resolution</h3>
+            <p>Lower resolution saves memory and is faster on older devices.</p>
+            <div class="resolution-options" role="group" aria-label="Image resolution">
+                <button type="button" class="res-btn" data-res="low" aria-pressed="false"><span>Low</span><span class="resolution-detail">Up to 800 px</span></button>
+                <button type="button" class="res-btn" data-res="medium" aria-pressed="false"><span>Medium</span><span class="resolution-detail">Up to 1200 px</span></button>
+                <button type="button" class="res-btn" data-res="high" aria-pressed="false"><span>High</span><span class="resolution-detail">Original</span></button>
+            </div>
         </div>
     </div>
 </div>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
-<script src="{{ url_for('static', filename='js/settings.js') }}?v=1"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}?v=2">
+<script src="{{ url_for('static', filename='js/settings.js') }}?v=2"></script>
